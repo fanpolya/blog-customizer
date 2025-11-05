@@ -2,10 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 
 import { ArrowButton } from 'src/ui/arrow-button';
+import { useCloseOnOutsideClickOrEsc } from 'src/ui/arrow-button/hooks/useCloseOnOutsideClickOrEsc';
 import { Button } from 'src/ui/button';
 import { Separator } from 'src/ui/separator';
 import { Select } from 'src/ui/select';
 import { RadioGroup } from 'src/ui/radio-group';
+import { OptionType } from 'src/constants/articleProps';
 
 import {
 	defaultArticleState,
@@ -19,92 +21,85 @@ import {
 import styles from './ArticleParamsForm.module.scss';
 
 type ArticleParamsFormProps = {
-	isOpen: boolean;
-	settings: typeof defaultArticleState;
-	onApply: (newSettings: typeof defaultArticleState) => void;
-	onReset: () => void;
-	onToggle: () => void;
+	currentArticleState: typeof defaultArticleState;
+	onSettingsApply: (newSettings: typeof defaultArticleState) => void;
+	onSettingsReset: () => void;
 };
 
 export const ArticleParamsForm: React.FC<ArticleParamsFormProps> = ({
-	isOpen,
-	settings,
-	onApply,
-	onReset,
-	onToggle,
+	currentArticleState,
+	onSettingsApply,
+	onSettingsReset,
 }) => {
-	const [formState, setFormState] = useState(settings);
-	const asideRef = useRef<HTMLDivElement | null>(null);
-	const buttonRef = useRef<HTMLDivElement | null>(null); // <-- добавили реф для кнопки
+	const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+	const [articleFormSettings, setArticleFormSettings] = useState(currentArticleState);
+	const sidebarRef = useRef<HTMLElement | null>(null);
+	const toggleButtonRef = useRef<HTMLDivElement | null>(null);
 
-	// Подставляем актуальные settings в локальный state формы при открытии сайдбара
+	// Подставляем актуальные настройки статьи в локальный state формы при открытии сайдбара
 	useEffect(() => {
-		if (isOpen) {
-			setFormState(settings);
+		if (isSidebarOpen) {
+			setArticleFormSettings(currentArticleState);
 		}
-	}, [isOpen, settings]);
+	}, [isSidebarOpen, currentArticleState]);
 
-	// Закрытие по клику вне aside
-	useEffect(() => {
-		const handleClickOutside = (e: MouseEvent) => {
-			const target = e.target as HTMLElement | null;
-			if (!target) return;
+	const handleSidebarClose = () => {
+		setIsSidebarOpen(false);
+	};
 
-			// Игнорируем клик по кнопке
-			if (buttonRef.current && buttonRef.current.contains(target)) {
-				return;
-			}
+	// Закрытие по клику вне сайдбара или по нажатию Escape
+	useCloseOnOutsideClickOrEsc({
+		isOpenElement: isSidebarOpen,
+		elementRef: sidebarRef,
+		excludeRef: toggleButtonRef,
+		onClose: handleSidebarClose,
+	});
 
-			if (asideRef.current && !asideRef.current.contains(target)) {
-				onToggle();
-			}
+	const handleSidebarToggle = () => {
+		setIsSidebarOpen((prev) => !prev);
+	};
+
+	// Обобщенная функция для обновления полей формы
+	const updateFormField = (field: keyof typeof articleFormSettings) => {
+		return (value: OptionType) => {
+			setArticleFormSettings((prev) => ({ ...prev, [field]: value }));
 		};
-
-		if (isOpen) {
-			document.addEventListener('mousedown', handleClickOutside);
-		}
-
-		return () => document.removeEventListener('mousedown', handleClickOutside);
-	}, [isOpen, onToggle]);
-
-	const handleChange = <K extends keyof typeof formState>(
-		key: K,
-		value: (typeof formState)[K]
-	) => {
-		setFormState((prev) => ({ ...prev, [key]: value }));
 	};
 
-	const handleSubmit = (e: React.FormEvent) => {
+	const handleFormSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
-		onApply(formState);
+		onSettingsApply(articleFormSettings);
+		setIsSidebarOpen(false);
 	};
 
-	const handleReset = (e: React.FormEvent) => {
+	const handleFormReset = (e: React.FormEvent) => {
 		e.preventDefault();
-		setFormState(defaultArticleState);
-		onReset();
+		setArticleFormSettings(defaultArticleState);
+		onSettingsReset();
+		setIsSidebarOpen(false);
 	};
 
 	return (
 		<>
-			<div ref={buttonRef}>
-				{' '}
-				<ArrowButton isOpen={isOpen} onClick={onToggle} />
+			<div ref={toggleButtonRef}>
+				<ArrowButton isOpen={isSidebarOpen} onClick={handleSidebarToggle} />
 			</div>
 
 			<aside
-				ref={asideRef}
-				className={clsx(styles.container, { [styles.container_open]: isOpen })}>
+				ref={sidebarRef}
+				className={clsx(styles.container, {
+					[styles.container_open]: isSidebarOpen,
+				})}>
 				<form
 					className={styles.form}
-					onSubmit={handleSubmit}
-					onReset={handleReset}>
+					onSubmit={handleFormSubmit}
+					onReset={handleFormReset}>
 					{/* Шрифт */}
 					<Select
 						title='Шрифт'
 						options={fontFamilyOptions}
-						selected={formState.fontFamilyOption}
-						onChange={(opt) => handleChange('fontFamilyOption', opt)}
+						selected={articleFormSettings.fontFamilyOption}
+						onChange={updateFormField('fontFamilyOption')}
 					/>
 
 					{/* Размер шрифта */}
@@ -112,16 +107,16 @@ export const ArticleParamsForm: React.FC<ArticleParamsFormProps> = ({
 						title='Размер шрифта'
 						name='font-size'
 						options={fontSizeOptions}
-						selected={formState.fontSizeOption}
-						onChange={(opt) => handleChange('fontSizeOption', opt)}
+						selected={articleFormSettings.fontSizeOption}
+						onChange={updateFormField('fontSizeOption')}
 					/>
 
 					{/* Цвет шрифта */}
 					<Select
 						title='Цвет шрифта'
 						options={fontColors}
-						selected={formState.fontColor}
-						onChange={(opt) => handleChange('fontColor', opt)}
+						selected={articleFormSettings.fontColor}
+						onChange={updateFormField('fontColor')}
 					/>
 
 					<Separator />
@@ -130,16 +125,16 @@ export const ArticleParamsForm: React.FC<ArticleParamsFormProps> = ({
 					<Select
 						title='Цвет фона'
 						options={backgroundColors}
-						selected={formState.backgroundColor}
-						onChange={(opt) => handleChange('backgroundColor', opt)}
+						selected={articleFormSettings.backgroundColor}
+						onChange={updateFormField('backgroundColor')}
 					/>
 
 					{/* Ширина контента */}
 					<Select
 						title='Ширина контента'
 						options={contentWidthArr}
-						selected={formState.contentWidth}
-						onChange={(opt) => handleChange('contentWidth', opt)}
+						selected={articleFormSettings.contentWidth}
+						onChange={updateFormField('contentWidth')}
 					/>
 
 					<div className={styles.bottomContainer}>

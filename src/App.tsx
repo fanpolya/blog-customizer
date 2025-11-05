@@ -6,37 +6,32 @@ import { defaultArticleState } from './constants/articleProps';
 import styles from './styles/index.module.scss';
 
 export const App = () => {
-	const [articleSettings, setArticleSettings] = useState(defaultArticleState);
-	const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+	const [currentArticleState, setCurrentArticleState] = useState(defaultArticleState);
 
-	const handleApply = (newSettings: typeof defaultArticleState) => {
-		setArticleSettings(newSettings);
-		setIsSidebarOpen(false);
+	const handleArticleSettingsApply = (newSettings: typeof defaultArticleState) => {
+		setCurrentArticleState(newSettings);
 	};
 
-	const handleReset = () => {
-		setArticleSettings(defaultArticleState);
-		setIsSidebarOpen(false);
+	const handleArticleSettingsReset = () => {
+		setCurrentArticleState(defaultArticleState);
 	};
 
 	return (
 		<main
-			className={clsx(styles.main)}
+			className={styles.main}
 			style={
 				{
-					'--font-family': articleSettings.fontFamilyOption.value,
-					'--font-size': articleSettings.fontSizeOption.value,
-					'--font-color': articleSettings.fontColor.value,
-					'--container-width': articleSettings.contentWidth.value,
-					'--bg-color': articleSettings.backgroundColor.value,
+					'--font-family': currentArticleState.fontFamilyOption.value,
+					'--font-size': currentArticleState.fontSizeOption.value,
+					'--font-color': currentArticleState.fontColor.value,
+					'--container-width': currentArticleState.contentWidth.value,
+					'--bg-color': currentArticleState.backgroundColor.value,
 				} as CSSProperties
 			}>
 			<ArticleParamsForm
-				isOpen={isSidebarOpen}
-				settings={articleSettings}
-				onApply={handleApply}
-				onReset={handleReset}
-				onToggle={() => setIsSidebarOpen((prev) => !prev)}
+				currentArticleState={currentArticleState}
+				onSettingsApply={handleArticleSettingsApply}
+				onSettingsReset={handleArticleSettingsReset}
 			/>
 			<Article />
 		</main>
